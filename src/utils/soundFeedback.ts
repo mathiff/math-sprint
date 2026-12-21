@@ -4,6 +4,8 @@
  * - 靜音狀態持久化存於 localStorage（靜音時同步關閉震動避免課堂干擾）
  */
 
+import { NativeHapticKind, triggerNativeHaptic } from './nativePlatform';
+
 const SOUND_MUTE_STORAGE_KEY = 'math_reaper_sound_muted_v1';
 
 let sharedAudioCtx: AudioContext | null = null;
@@ -54,8 +56,10 @@ export function setSoundMuted(muted: boolean): boolean {
   return muted;
 }
 
-function triggerVibrate(pattern: number | number[]): void {
+function triggerVibrate(pattern: number | number[], nativeKind: NativeHapticKind = 'light'): void {
   if (isSoundMuted()) return;
+  // Capacitor 原生行動 App 優先採用原生觸覺引擎，較 Web navigator.vibrate 更清脆穩定
+  if (triggerNativeHaptic(nativeKind)) return;
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       navigator.vibrate(pattern);
@@ -127,7 +131,7 @@ export function playCorrectFeedback(combo: number): void {
       { freq: 783.99 * ratio, startOffset: 0.13, duration: 0.12, type: 'sine', gain: 0.14 },
       { freq: 1046.5 * ratio, startOffset: 0.19, duration: 0.18, type: 'sine', gain: 0.12 }
     ]);
-    triggerVibrate([16, 28, 28]);
+    triggerVibrate([16, 28, 28], 'success');
     return;
   }
 
@@ -137,7 +141,7 @@ export function playCorrectFeedback(combo: number): void {
       { freq: 659.25 * ratio, startOffset: 0.065, duration: 0.11, type: 'triangle', gain: 0.14 },
       { freq: 783.99 * ratio, startOffset: 0.13, duration: 0.14, type: 'sine', gain: 0.13 }
     ]);
-    triggerVibrate([16, 24, 22]);
+    triggerVibrate([16, 24, 22], 'medium');
     return;
   }
 
@@ -145,7 +149,7 @@ export function playCorrectFeedback(combo: number): void {
     { freq: 523.25, startOffset: 0, duration: 0.08, type: 'triangle', gain: 0.12 },
     { freq: 659.25, startOffset: 0.07, duration: 0.14, type: 'triangle', gain: 0.13 }
   ]);
-  triggerVibrate(18);
+  triggerVibrate(18, 'light');
 }
 
 /** 踩雷答錯回饋音效（溫和低沉雙拍，不刺耳） */
@@ -154,7 +158,7 @@ export function playWrongFeedback(): void {
     { freq: 220, endFreq: 175, startOffset: 0, duration: 0.13, type: 'sawtooth', gain: 0.09 },
     { freq: 170, endFreq: 125, startOffset: 0.12, duration: 0.18, type: 'triangle', gain: 0.12 }
   ]);
-  triggerVibrate([40, 30, 50]);
+  triggerVibrate([40, 30, 50], 'error');
 }
 
 /** 限時模式倒數最後 5 秒滴答聲 */
@@ -176,7 +180,7 @@ export function playTimeoutFeedback(): void {
     { freq: 340, endFreq: 210, startOffset: 0, duration: 0.15, type: 'sawtooth', gain: 0.09 },
     { freq: 210, endFreq: 110, startOffset: 0.14, duration: 0.26, type: 'triangle', gain: 0.13 }
   ]);
-  triggerVibrate([65, 35, 65]);
+  triggerVibrate([65, 35, 65], 'warning');
 }
 
 /** 測驗完成過關凱旋音效 */
@@ -187,7 +191,7 @@ export function playVictoryFeedback(): void {
     { freq: 783.99, startOffset: 0.18, duration: 0.12, type: 'triangle', gain: 0.13 },
     { freq: 1046.5, startOffset: 0.28, duration: 0.28, type: 'sine', gain: 0.14 }
   ]);
-  triggerVibrate([20, 30, 20, 30, 45]);
+  triggerVibrate([20, 30, 20, 30, 45], 'success');
 }
 
 /** 三命生存戰生命歸零陣亡音效 */
@@ -198,7 +202,7 @@ export function playDefeatFeedback(): void {
     { freq: 261.63, startOffset: 0.28, duration: 0.16, type: 'triangle', gain: 0.12 },
     { freq: 196.0, endFreq: 155, startOffset: 0.43, duration: 0.34, type: 'sawtooth', gain: 0.09 }
   ]);
-  triggerVibrate([80, 45, 110]);
+  triggerVibrate([80, 45, 110], 'error');
 }
 
 /** F05：閃卡翻面輕觸回饋 */
@@ -206,7 +210,7 @@ export function playCardFlipFeedback(): void {
   playSequence([
     { freq: 420, endFreq: 560, startOffset: 0, duration: 0.055, type: 'sine', gain: 0.06 }
   ]);
-  triggerVibrate(10);
+  triggerVibrate(10, 'light');
 }
 
 /** F05：閃卡星號收藏切換輕提示 */
@@ -219,5 +223,5 @@ export function playStarToggleFeedback(starred: boolean): void {
         ]
       : [{ freq: 520, endFreq: 390, startOffset: 0, duration: 0.07, type: 'sine', gain: 0.07 }]
   );
-  triggerVibrate(12);
+  triggerVibrate(12, 'light');
 }

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// 《死神數學》Firestore Security Rules（F10 正式規則＋F11/F12/F13 預留防護）
+// 《數練速練 MathSprint》Firestore Security Rules（F10 正式規則＋F11/F12/F13＋合規刪帳）
 // 部署前請務必將下方 isTeacher() 內的 Email 改為老師本人的登入帳號（全部小寫）！
 
 service cloud.firestore {
@@ -44,7 +44,8 @@ service cloud.firestore {
         && request.resource.data.moderation == resource.data.moderation
       );
 
-      allow delete: if isTeacher();
+      // 雙平台上架合規：允許本人一鍵永久刪除自身雲端主檔
+      allow delete: if isOwner(uid) || isTeacher();
 
       // 1-1. 個人私密學習進度與筆記（users/{uid}/private/study_store）：嚴格僅限本人讀寫
       match /private/{docId} {
@@ -82,7 +83,8 @@ service cloud.firestore {
         && request.resource.data.masteredCount <= 800
       );
 
-      allow delete: if isTeacher();
+      // 雙平台上架合規：允許本人一鍵永久刪除自身公開排行摘要
+      allow delete: if isOwner(uid) || isTeacher();
     }
 
     // 3. 班級名冊（roster/{normalizedEmail}，不存真實姓名）

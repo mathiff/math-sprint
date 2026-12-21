@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  deleteUser,
   getRedirectResult,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -22,6 +26,7 @@ import {
 } from '../firebase/config';
 import {
   clearLeaderboardCache,
+  deleteUserCloudData,
   recordBattleOutcome,
   saveProgressToCloud,
   submitQuizBatchStats,
@@ -29,11 +34,13 @@ import {
   updateUserPreferences
 } from '../firebase/cloudService';
 import { detectInAppBrowser } from '../utils/inAppBrowser';
+import { isNativeApp, nativeSignInWithGoogle, nativeSignOut } from '../utils/nativePlatform';
 import { EloDeltaResult } from '../utils/rankedElo';
 
 interface UseCloudSyncOptions {
   store: StudyStore;
   onMergedStore: (merged: StudyStore) => void;
+  onAccountDeleted?: (clearLocalData: boolean) => void;
 }
 
 export interface UseCloudSyncResult {
@@ -43,11 +50,13 @@ export interface UseCloudSyncResult {
   isTeacher: boolean;
   syncState: CloudSyncState;
   signingIn: boolean;
+  deletingAccount: boolean;
   lastSyncedAt: string | null;
   errorMessage: string | null;
   inAppWarning: string | null;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
+  deleteAccountAndData: (options?: { clearLocalData?: boolean }) => Promise<boolean>;
   syncNow: () => Promise<void>;
   savePreferences: (updates: {
     nickname: string;
@@ -74,7 +83,8 @@ const SYNC_DEBOUNCE_MS = 2800;
 
 export function useCloudSync({
   store,
-  onMergedStore
+  onMergedStore,
+  onAccountDeleted
 }: UseCloudSyncOptions): UseCloudSyncResult {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserCloudProfile | null>(null);
@@ -83,12 +93,15 @@ export function useCloudSync({
   );
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const nativeApp = isNativeApp();
   const inApp = detectInAppBrowser();
-  const inAppWarning = inApp.isInApp
-    ? `偵測到你正在使用 ${inApp.appName ?? '社群 App'} 內建瀏覽器，Google 登入可能被系統封鎖。請點右上角選單選擇「以 Chrome 或 Safari 開啟」後再登入。`
-    : null;
+  const inAppWarning =
+    !nativeApp && inApp.isInApp
+      ? `偵測到你正在使用 ${inApp.appName ?? '社群 App'} 內建瀏覽器，Google 登入可能被系統封鎖。請點右上角選單選擇「以 Chrome 或 Safari 開啟」後再登入。`
+      : null;
 
   // 保存最新 store 與 profile 的 ref，避免 listener 或 debounce 閉包讀到舊資料
   const storeRef = useRef<StudyStore>(store);
@@ -129,17 +142,18 @@ export function useCloudSync({
     const auth = getFirebaseAuth();
     if (!auth) return;
 
-    // 預先初始化 Firebase Auth 隱藏 iframe（降低 iOS Safari 首次點擊彈窗被阻擋機率），
-    // 並於同源網域下承接 redirect 登入回傳結果
-    getRedirectResult(auth).catch((err) => {
-      if (!isSameOriginAuthDomain()) return;
-      if (err && typeof err === 'object' && 'code' in err) {
-        const code = String((err as { code?: string }).code ?? '');
-        if (code && code !== 'auth/popup-closed-by-user') {
-          setErrorMessage('Google 登入驗證未完成，請改用 Chrome 或 Safari 再試一次。');
+    // 僅於網頁環境初始化 redirect 承接邏輯；原生 App 改走 Capacitor 原生登入
+    if (!nativeApp) {
+      getRedirectResult(auth).catch((err) => {
+        if (!isSameOriginAuthDomain()) return;
+        if (err && typeof err === 'object' && 'code' in err) {
+          const code = String((err as { code?: string }).code ?? '');
+          if (code && code !== 'auth/popup-closed-by-user') {
+            setErrorMessage('Google 登入驗證未完成，請改用 Chrome 或 Safari 再試一次。');
+          }
         }
-      }
-    });
+      });
+    }
 
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
@@ -214,7 +228,7 @@ export function useCloudSync({
 
   const signInWithGoogle = useCallback(async () => {
     if (!isFirebaseConfigured || signingIn) return;
-    if (inApp.isInApp) {
+    if (!nativeApp && inApp.isInApp) {
       setErrorMessage(
         `請勿在 ${inApp.appName ?? 'App'} 內建瀏覽器直接登入 Google；請先點右上角「以外部瀏覽器開啟」（Chrome / Safari）。`
       );
@@ -226,6 +240,32 @@ export function useCloudSync({
 
     setSigningIn(true);
     setErrorMessage(null);
+
+    // Capacitor 原生行動 App：使用原生 Google Credential Manager，避免 WebView 被 OAuth 阻擋
+    if (nativeApp) {
+      try {
+        const credential = await nativeSignInWithGoogle();
+        await signInWithCredential(auth, credential);
+      } catch (err) {
+        const rawMsg =
+          err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+        const lower = rawMsg.toLowerCase();
+        if (
+          lower.includes('cancel') ||
+          lower.includes('dismiss') ||
+          lower.includes('12501')
+        ) {
+          // 使用者主動取消帳號選擇，不報錯
+          return;
+        }
+        console.error('[MathReaper NativeAuth] 原生 Google 登入失敗', err);
+        setErrorMessage('Google 登入未完成，請確認網路連線正常後再試一次。');
+      } finally {
+        setSigningIn(false);
+      }
+      return;
+    }
+
     const provider = createGoogleProvider();
     try {
       await signInWithPopup(auth, provider);
@@ -269,17 +309,101 @@ export function useCloudSync({
     } finally {
       setSigningIn(false);
     }
-  }, [inApp.appName, inApp.isInApp, signingIn]);
+  }, [inApp.appName, inApp.isInApp, nativeApp, signingIn]);
 
   const signOutUser = useCallback(async () => {
     const auth = getFirebaseAuth();
     if (!auth) return;
+    await nativeSignOut();
     await signOut(auth);
     commitProfile(null);
     setUser(null);
     setSyncState('signed-out');
     setErrorMessage(null);
   }, [commitProfile]);
+
+  const deleteAccountAndData = useCallback(
+    async (options?: { clearLocalData?: boolean }): Promise<boolean> => {
+      const auth = getFirebaseAuth();
+      const currentUser = auth?.currentUser;
+      if (!isFirebaseConfigured || !auth || !currentUser || deletingAccount) return false;
+
+      const clearLocalData = options?.clearLocalData ?? true;
+      setDeletingAccount(true);
+      setErrorMessage(null);
+
+      const reauthenticateUser = async (target: User): Promise<void> => {
+        if (nativeApp) {
+          const credential = await nativeSignInWithGoogle();
+          await reauthenticateWithCredential(target, credential);
+        } else {
+          await reauthenticateWithPopup(target, createGoogleProvider());
+        }
+      };
+
+      try {
+        // 若距離上次登入已逾 4 分鐘，先完成重新驗證，避免刪完 Firestore 才因權杖過期卡住刪帳
+        const lastSignInMs = currentUser.metadata?.lastSignInTime
+          ? Date.parse(currentUser.metadata.lastSignInTime)
+          : NaN;
+        const isRecentLogin = Number.isFinite(lastSignInMs) && Date.now() - lastSignInMs < 4 * 60 * 1000;
+        if (!isRecentLogin) {
+          await reauthenticateUser(currentUser);
+        }
+
+        // 先清除 Firestore 個人主檔、私密筆記與公開排行摘要，再刪除 Firebase Auth 帳號
+        await deleteUserCloudData(currentUser.uid);
+
+        try {
+          await deleteUser(currentUser);
+        } catch (delErr) {
+          const code =
+            delErr && typeof delErr === 'object' && 'code' in delErr
+              ? String((delErr as { code?: string }).code ?? '')
+              : '';
+          if (code === 'auth/requires-recent-login') {
+            await reauthenticateUser(currentUser);
+            await deleteUser(currentUser);
+          } else {
+            throw delErr;
+          }
+        }
+
+        await nativeSignOut();
+        skipNextAutoSyncRef.current = true;
+        commitProfile(null);
+        setUser(null);
+        setLastSyncedAt(null);
+        setSyncState('signed-out');
+        onAccountDeleted?.(clearLocalData);
+        return true;
+      } catch (err) {
+        const code =
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code?: string }).code ?? '')
+            : '';
+        const rawMsg = err instanceof Error ? err.message : '';
+        if (
+          code === 'auth/popup-closed-by-user' ||
+          code === 'auth/cancelled-popup-request' ||
+          rawMsg.toLowerCase().includes('cancel')
+        ) {
+          setErrorMessage('已取消重新驗證，帳號與雲端資料未刪除。');
+        } else if (code === 'permission-denied') {
+          setErrorMessage(
+            '雲端安全規則尚未開放自助刪除權限，請管理員先發佈最新 firestore.rules 後再試。'
+          );
+        } else {
+          console.error('[MathReaper CloudSync] 刪除帳號失敗', err);
+          setErrorMessage('刪除帳號未完成，請確認網路連線正常或登出重新登入後再試一次。');
+        }
+        return false;
+      } finally {
+        setDeletingAccount(false);
+      }
+    },
+    [commitProfile, deletingAccount, nativeApp, onAccountDeleted]
+  );
 
   const syncNow = useCallback(async () => {
     if (!isFirebaseConfigured || !user || !profileRef.current) return;
@@ -404,11 +528,13 @@ export function useCloudSync({
     isTeacher,
     syncState,
     signingIn,
+    deletingAccount,
     lastSyncedAt,
     errorMessage,
     inAppWarning,
     signInWithGoogle,
     signOutUser,
+    deleteAccountAndData,
     syncNow,
     savePreferences,
     reportQuizCompletion,

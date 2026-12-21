@@ -19,7 +19,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/__\/auth/],
+        navigateFallbackDenylist: [/^\/__\/auth/, /\/privacy\.html$/i, /\/delete-account\.html$/i],
         runtimeCaching: [
           {
             urlPattern: /\/gsat\/.*\.json$/i,
@@ -65,7 +65,11 @@ export default defineConfig({
         manualChunks(id) {
           const normalized = id.replace(/\\/g, '/');
           if (normalized.includes('/node_modules/')) {
-            if (normalized.includes('/firebase/') || normalized.includes('/@firebase/')) {
+            if (
+              normalized.includes('/firebase/') ||
+              normalized.includes('/@firebase/') ||
+              normalized.includes('/@capacitor-firebase/')
+            ) {
               return 'vendor-firebase';
             }
             if (normalized.includes('/katex/')) {
@@ -74,7 +78,11 @@ export default defineConfig({
             if (normalized.includes('/react/') || normalized.includes('/react-dom/')) {
               return 'vendor-react';
             }
-            if (normalized.includes('/lucide-react/') || normalized.includes('/qrcode/')) {
+            if (
+              normalized.includes('/lucide-react/') ||
+              normalized.includes('/qrcode/') ||
+              normalized.includes('/@capacitor/')
+            ) {
               return 'vendor-ui';
             }
             return 'vendor-misc';

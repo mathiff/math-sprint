@@ -1,0 +1,138 @@
+name: Build Android App (AAB / APK)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: '建置格式（上架 Google Play 請選 release-aab；實機快速測試請選 debug-apk）'
+        required: true
+        default: 'release-aab'
+        type: choice
+        options:
+          - release-aab
+          - debug-apk
+      version_code:
+        description: 'Android versionCode（每次上傳 Google Play 必須嚴格遞增之整數，例：1, 2, 3）'
+        required: true
+        default: '1'
+        type: string
+      version_name:
+        description: '顯示版本號 versionName（例：1.0.0）'
+        required: true
+        default: '1.0.0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Setup Java 21 (for Gradle 9 & AGP 9)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Validate concept database and KaTeX formulas
+        run: node scripts/validate_db.mjs
+
+      - name: Build production web assets
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_DATABASE_URL: ${{ secrets.VITE_FIREBASE_DATABASE_URL }}
+          VITE_TEACHER_EMAILS: ${{ secrets.VITE_TEACHER_EMAILS }}
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Decode google-services.json (if configured)
+        env:
+          ANDROID_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$ANDROID_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+            echo "已注入 android/app/google-services.json"
+          else
+            echo "::warning::未設定 ANDROID_GOOGLE_SERVICES_JSON_BASE64，產出的安裝包將無法使用原生 Google 登入（僅離線模式可用）。"
+          fi
+
+      - name: Decode release upload keystore
+        if: ${{ inputs.build_type == 'release-aab' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::建置正式版 release-aab 前，請先於 GitHub Repository Secrets 設定 ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、ANDROID_KEY_ALIAS 與 ANDROID_KEY_PASSWORD（詳見 GOOGLE_PLAY_RELEASE.md）。"
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+
+      - name: Build signed Release AAB
+        if: ${{ inputs.build_type == 'release-aab' }}
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/upload-keystore.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew bundleRelease \
+            -PappVersionCode="${{ inputs.version_code }}" \
+            -PappVersionName="${{ inputs.version_name }}" \
+            --no-daemon
+
+      - name: Build Debug APK
+        if: ${{ inputs.build_type == 'debug-apk' }}
+        working-directory: android
+        run: |
+          ./gradlew assembleDebug \
+            -PappVersionCode="${{ inputs.version_code }}" \
+            -PappVersionName="${{ inputs.version_name }}" \
+            --no-daemon
+
+      - name: Upload Release AAB artifact
+        if: ${{ inputs.build_type == 'release-aab' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mathsprint-v${{ inputs.version_name }}-vc${{ inputs.version_code }}-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Debug APK artifact
+        if: ${{ inputs.build_type == 'debug-apk' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mathsprint-v${{ inputs.version_name }}-vc${{ inputs.version_code }}-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error

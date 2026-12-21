@@ -14,3 +14,15 @@ Thumbs.db
 .env.*
 !.env.example
 *.log
+
+# Android 原生建置快取與敏感憑證（嚴禁提交至公開儲存庫）
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/google-services.json
+android/key.properties
+*.keystore
+*.jks
+*.p8
+*.p12

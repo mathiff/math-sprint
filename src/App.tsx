@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   BarChart3,
   BookOpen,
@@ -12,6 +13,7 @@ import {
   Printer,
   RotateCcw,
   Save,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Sun,
@@ -43,6 +45,7 @@ import { ExportModal } from './components/ExportModal';
 import { GsatPracticeModal } from './components/GsatPracticeModal';
 import { PwaOfflineBanner, PwaUpdateToast } from './components/PwaStatusBar';
 import { ExportLaunchPreset } from './utils/exportBuilder';
+import { getLegalPageUrl, isNativeApp, syncNativeStatusBar } from './utils/nativePlatform';
 import {
   clearUrlSearchParams,
   parseDeepLinkFromSearch,
@@ -139,11 +142,98 @@ export const App: React.FC = () => {
 
   const cloud = useCloudSync({
     store,
-    onMergedStore: replaceStore
+    onMergedStore: replaceStore,
+    onAccountDeleted: (clearLocalData) => {
+      if (clearLocalData) {
+        resetProgress();
+      }
+    }
   });
 
   const globalBookStats = useGlobalBookStats();
   const pwa = usePwaStatus();
+  const nativeApp = isNativeApp();
+
+  // 原生行動 App：依主題同步狀態列顏色
+  useEffect(() => {
+    void syncNativeStatusBar(store.theme);
+  }, [store.theme]);
+
+  // 原生 Android 返回鍵：依序關閉開啟中的彈窗 → 回到首頁 → 離開 App
+  const backStateRef = useRef({
+    activeTab,
+    showMenuModal,
+    showBookPickerModal,
+    showHelpModal,
+    showBackupModal,
+    showAccountModal,
+    showTeacherModal,
+    showLeaderboardModal,
+    showExportModal,
+    showGsatModal,
+    showBattleModal,
+    hasSharePayload: Boolean(sharePayload)
+  });
+  backStateRef.current = {
+    activeTab,
+    showMenuModal,
+    showBookPickerModal,
+    showHelpModal,
+    showBackupModal,
+    showAccountModal,
+    showTeacherModal,
+    showLeaderboardModal,
+    showExportModal,
+    showGsatModal,
+    showBattleModal,
+    hasSharePayload: Boolean(sharePayload)
+  };
+
+  useEffect(() => {
+    if (!nativeApp) return;
+    let active = true;
+    const listenerPromise = CapacitorApp.addListener('backButton', () => {
+      const s = backStateRef.current;
+      if (s.hasSharePayload) {
+        setSharePayload(null);
+      } else if (s.showExportModal) {
+        setShowExportModal(false);
+      } else if (s.showGsatModal) {
+        setShowGsatModal(false);
+      } else if (s.showBattleModal) {
+        setShowBattleModal(false);
+        clearUrlSearchParams();
+      } else if (s.showTeacherModal) {
+        setShowTeacherModal(false);
+      } else if (s.showLeaderboardModal) {
+        setShowLeaderboardModal(false);
+      } else if (s.showAccountModal) {
+        setShowAccountModal(false);
+      } else if (s.showBackupModal) {
+        setShowBackupModal(false);
+      } else if (s.showHelpModal) {
+        setShowHelpModal(false);
+      } else if (s.showBookPickerModal) {
+        setShowBookPickerModal(false);
+      } else if (s.showMenuModal) {
+        setShowMenuModal(false);
+      } else if (s.activeTab !== 'units') {
+        setFocusConceptId(null);
+        setQuizStage('setup');
+        setActiveTab('units');
+      } else {
+        void CapacitorApp.exitApp();
+      }
+    });
+    return () => {
+      active = false;
+      void listenerPromise.then((h) => {
+        if (!active) {
+          void h.remove();
+        }
+      });
+    };
+  }, [nativeApp]);
 
   const overallMastered = useMemo(
     () => allConcepts.filter((c) => getRecord(c.id).mastery === 'mastered').length,
@@ -756,10 +846,30 @@ export const App: React.FC = () => {
                     <Save size={18} />
                   </span>
                   <div className="msi-text">
-                    <strong>學習紀錄備份與離線 App 安裝</strong>
-                    <span>匯出／還原 JSON 備份檔、安裝主畫面 PWA</span>
+                    <strong>學習紀錄備份與離線管理</strong>
+                    <span>
+                      {nativeApp
+                        ? '匯出／還原 JSON 備份檔與重置進度'
+                        : '匯出／還原 JSON 備份檔、安裝主畫面 PWA'}
+                    </span>
                   </div>
                 </button>
+
+                <a
+                  className="menu-sheet-item"
+                  href={getLegalPageUrl('privacy')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShowMenuModal(false)}
+                >
+                  <span className="msi-icon">
+                    <ShieldCheck size={18} />
+                  </span>
+                  <div className="msi-text">
+                    <strong>隱私權政策與資料安全</strong>
+                    <span>免費無廣告・雲端資料使用與刪除說明</span>
+                  </div>
+                </a>
               </div>
             </div>
           </div>
@@ -857,6 +967,7 @@ export const App: React.FC = () => {
             </div>
             <div className="modal-body">
               <div className="backup-actions">
+                {!nativeApp && (
                 <div className="pwa-install-box">
                   <div className="pwa-install-box-head">
                     <Smartphone size={16} className="icon-indigo" />
@@ -899,6 +1010,7 @@ export const App: React.FC = () => {
                     </p>
                   )}
                 </div>
+                )}
 
                 <button
                   type="button"

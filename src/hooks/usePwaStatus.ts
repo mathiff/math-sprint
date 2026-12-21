@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { isNativeApp } from '../utils/nativePlatform';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -38,21 +39,27 @@ function detectIosSafari(): boolean {
 }
 
 export function usePwaStatus(): PwaStatus {
+  const nativeApp = isNativeApp();
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
-  const [isStandalone, setIsStandalone] = useState<boolean>(detectStandalone);
+  const [isStandalone, setIsStandalone] = useState<boolean>(() =>
+    nativeApp ? true : detectStandalone()
+  );
   const [canInstallPrompt, setCanInstallPrompt] = useState(false);
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
 
-  const isIosSafari = detectIosSafari();
+  const isIosSafari = nativeApp ? false : detectIosSafari();
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker
   } = useRegisterSW({
+    // Capacitor 原生行動 App 直接從安裝包載入離線資源，不註冊 Service Worker 避免快取衝突
+    immediate: !nativeApp,
     onRegisteredSW(_swUrl, registration) {
+      if (nativeApp) return;
       // 每 60 分鐘於背景檢查一次是否有新版題庫／程式更新
       if (registration) {
         window.setInterval(() => {
@@ -61,7 +68,9 @@ export function usePwaStatus(): PwaStatus {
       }
     },
     onRegisterError(err) {
-      console.warn('[MathReaper PWA] Service Worker 註冊略過或失敗', err);
+      if (!nativeApp) {
+        console.warn('[MathReaper PWA] Service Worker 註冊略過或失敗', err);
+      }
     }
   });
 
@@ -131,9 +140,9 @@ export function usePwaStatus(): PwaStatus {
     isOffline,
     isStandalone,
     isIosSafari,
-    canInstallPrompt,
-    needRefresh,
-    offlineReady,
+    canInstallPrompt: nativeApp ? false : canInstallPrompt,
+    needRefresh: nativeApp ? false : needRefresh,
+    offlineReady: nativeApp ? false : offlineReady,
     promptInstall,
     applyUpdate,
     dismissUpdate,

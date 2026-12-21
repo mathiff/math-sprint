@@ -6,6 +6,7 @@ import {
   Cloud,
   CloudOff,
   Copy,
+  ExternalLink,
   Flame,
   LogIn,
   LogOut,
@@ -14,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
   Swords,
+  Trash2,
   Trophy,
   UserCheck,
   X
@@ -21,6 +23,7 @@ import {
 import { UseCloudSyncResult } from '../hooks/useCloudSync';
 import { AVATAR_EMOJIS } from '../firebase/helpers';
 import { validateNickname } from '../utils/moderation';
+import { getLegalPageUrl } from '../utils/nativePlatform';
 import { getRankTierMeta, INITIAL_ELO } from '../utils/rankedElo';
 
 interface AccountModalProps {
@@ -54,6 +57,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [savingPref, setSavingPref] = useState(false);
   const [prefSavedNotice, setPrefSavedNotice] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [showDeleteZone, setShowDeleteZone] = useState(false);
+  const [clearLocalOnDelete, setClearLocalOnDelete] = useState(true);
+  const [deleteSuccessNotice, setDeleteSuccessNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (cloud.profile) {
@@ -64,7 +70,29 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   }, [cloud.profile, open]);
 
+  useEffect(() => {
+    if (!open) {
+      setShowDeleteZone(false);
+      setDeleteSuccessNotice(null);
+    }
+  }, [open]);
+
   if (!open) return null;
+
+  const privacyUrl = getLegalPageUrl('privacy');
+  const deleteGuideUrl = getLegalPageUrl('delete-account');
+
+  const handleConfirmDeleteAccount = async () => {
+    const ok = await cloud.deleteAccountAndData({ clearLocalData: clearLocalOnDelete });
+    if (ok) {
+      setShowDeleteZone(false);
+      setDeleteSuccessNotice(
+        clearLocalOnDelete
+          ? '已永久刪除您的雲端帳號、雲端學習資料與本機紀錄。日後仍可免登入離線使用本 App。'
+          : '已永久刪除您的雲端帳號與雲端學習資料（已保留本機進度）。'
+      );
+    }
+  };
 
   const handleCopyCurrentUrl = async () => {
     try {
@@ -185,6 +213,10 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           {/* 2. 已設定 Firebase 但尚未登入 */}
           {cloud.configured && !cloud.user && (
             <div className="cloud-section-stack">
+              {deleteSuccessNotice && (
+                <div className="backup-notice">{deleteSuccessNotice}</div>
+              )}
+
               {cloud.inAppWarning && (
                 <div className="inapp-warning-box">
                   <div className="inapp-warning-head">
@@ -241,6 +273,18 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   免登入仍可正常使用本 App；登入僅儲存學習統計與自訂匿名暱稱，絕不公開真實姓名與個人筆記。
                 </span>
               </p>
+
+              <div className="account-legal-links">
+                <a href={privacyUrl} target="_blank" rel="noopener noreferrer">
+                  <span>隱私權政策</span>
+                  <ExternalLink size={12} />
+                </a>
+                <span>・</span>
+                <a href={deleteGuideUrl} target="_blank" rel="noopener noreferrer">
+                  <span>帳號刪除說明</span>
+                  <ExternalLink size={12} />
+                </a>
+              </div>
             </div>
           )}
 
@@ -481,11 +525,74 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <button
                   type="button"
                   className="ghost-btn compact danger-ghost"
+                  disabled={cloud.deletingAccount}
                   onClick={() => cloud.signOutUser()}
                 >
                   <LogOut size={14} />
                   <span>登出 Google 帳號</span>
                 </button>
+              </div>
+
+              {/* 雙平台上架合規：一鍵永久刪除帳號與雲端資料 */}
+              <div className="account-danger-zone">
+                <button
+                  type="button"
+                  className="account-danger-toggle"
+                  onClick={() => setShowDeleteZone((prev) => !prev)}
+                >
+                  <Trash2 size={14} />
+                  <span>{showDeleteZone ? '收合刪除帳號選項' : '刪除帳號與雲端資料'}</span>
+                </button>
+
+                {showDeleteZone && (
+                  <div className="account-danger-panel">
+                    <p>
+                      此操作將<strong>立即永久刪除</strong>您的 Firebase 登入帳號、雲端個人檔案、私密學習紀錄與筆記以及公開排行榜檔案，且<strong>無法復原</strong>。建議先點擊上方「本機 JSON 備份」留存副本。
+                    </p>
+                    <label className="toggle-row compact">
+                      <input
+                        type="checkbox"
+                        checked={clearLocalOnDelete}
+                        disabled={cloud.deletingAccount}
+                        onChange={(e) => setClearLocalOnDelete(e.target.checked)}
+                      />
+                      <span>同時清除此裝置上的本機學習紀錄與筆記</span>
+                    </label>
+                    <div className="account-danger-actions">
+                      <button
+                        type="button"
+                        className="secondary-btn compact"
+                        disabled={cloud.deletingAccount}
+                        onClick={() => setShowDeleteZone(false)}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="danger-solid-btn compact"
+                        disabled={cloud.deletingAccount}
+                        onClick={() => void handleConfirmDeleteAccount()}
+                      >
+                        <Trash2 size={14} />
+                        <span>
+                          {cloud.deletingAccount ? '正在驗證並永久刪除...' : '確認永久刪除帳號'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="account-legal-links">
+                <a href={privacyUrl} target="_blank" rel="noopener noreferrer">
+                  <span>隱私權政策</span>
+                  <ExternalLink size={12} />
+                </a>
+                <span>・</span>
+                <a href={deleteGuideUrl} target="_blank" rel="noopener noreferrer">
+                  <span>帳號刪除說明</span>
+                  <ExternalLink size={12} />
+                </a>
               </div>
             </div>
           )}

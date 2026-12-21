@@ -1119,3 +1119,21 @@ export async function fetchRestrictedLeaderboardProfiles(): Promise<
   }
   return rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
+
+/**
+ * 雙平台上架合規：一鍵永久刪除使用者於 Firestore 的所有個人雲端資料
+ * （須在呼叫 Firebase Auth deleteUser 之前執行，確保權杖仍有效）
+ */
+export async function deleteUserCloudData(uid: string): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db) {
+    throw new Error('Firebase 尚未設定');
+  }
+
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'users', uid, 'private', 'study_store'));
+  batch.delete(doc(db, 'leaderboard_profiles', uid));
+  batch.delete(doc(db, 'users', uid));
+  await batch.commit();
+  clearLeaderboardCache();
+}

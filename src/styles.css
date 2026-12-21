@@ -9115,3 +9115,112 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* 雙平台上架合規：隱私權連結與帳號刪除危險區 */
+a.menu-sheet-item {
+  text-decoration: none;
+  color: inherit;
+}
+
+.account-legal-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding-top: 4px;
+}
+
+.account-legal-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.account-legal-links a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.account-danger-zone {
+  border-top: 1px dashed var(--border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-danger-toggle {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.account-danger-toggle:hover {
+  color: var(--red, #ef4444);
+  background: color-mix(in srgb, var(--red, #ef4444) 10%, transparent);
+}
+
+.account-danger-panel {
+  border: 1px solid color-mix(in srgb, var(--red, #ef4444) 38%, var(--border));
+  background: color-mix(in srgb, var(--red, #ef4444) 8%, var(--bg-card));
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.account-danger-panel p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.toggle-row.compact {
+  padding: 6px 8px;
+  font-size: 0.8rem;
+}
+
+.account-danger-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.danger-solid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--red, #dc2626);
+  cursor: pointer;
+}
+
+.danger-solid-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.danger-solid-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
