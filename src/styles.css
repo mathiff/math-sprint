@@ -6965,20 +6965,9 @@ textarea {
   text-underline-offset: 3px;
 }
 
-.gsat-fillin-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.55em;
-  padding: 0 4px;
-  margin: 0 2px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  font-size: 0.78em;
-  font-weight: 700;
-  line-height: 1.35;
-  vertical-align: 0.05em;
-}
+/* 學測樣式的選填格圓圈（正本，2026-12-30）；數學式內外共用 */
+.bk-cell{display:inline-block;box-sizing:border-box;width:2.66em;height:2.66em;line-height:2.5em;border:1px solid currentColor;border-radius:50%;text-align:center;font-family:KaTeX_Main,"Times New Roman",serif;font-size:.58em;font-weight:400;font-style:normal;white-space:nowrap;margin:0 .08em;vertical-align:baseline}
+.katex .bk-cell{line-height:2.5}
 
 .gsat-paragraphs {
   display: flex;

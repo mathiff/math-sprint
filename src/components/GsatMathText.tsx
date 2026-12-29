@@ -6,7 +6,8 @@ const GSAT_KATEX_MACROS: Record<string, string> = {
   '\\overrightarrow': '\\overrightharpoon',
   '\\myvec': '\\overrightharpoon{#1}',
   '\\parallel': '\\mathrel{/\\mkern-4mu/}',
-  '\\fillin': '\\boxed{\\text{\\scriptsize #1}}'
+  // 學測樣式選填格圓圈；正本在題庫「網頁產生/符號/bank-symbols.js、.css」
+  '\\fillin': '\\rule[-0.62em]{0em}{1.72em}\\htmlClass{bk-cell}{\\text{#1}}'
 };
 
 function renderKatexHtml(expr: string, displayMode: boolean): string {
@@ -15,6 +16,7 @@ function renderKatexHtml(expr: string, displayMode: boolean): string {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
+      trust: (ctx) => ctx.command === '\\htmlClass',
       macros: { ...GSAT_KATEX_MACROS }
     });
   } catch {
@@ -46,7 +48,7 @@ function renderPlainInline(text: string, keyPrefix: string): React.ReactNode[] {
       nodes.push(<strong key={`${keyPrefix}-b-${partIdx++}`}>{innerNodes}</strong>);
     } else if (cmd === 'fillin') {
       nodes.push(
-        <span key={`${keyPrefix}-f-${partIdx++}`} className="gsat-fillin-box">
+        <span key={`${keyPrefix}-f-${partIdx++}`} className="bk-cell">
           {innerNodes}
         </span>
       );
