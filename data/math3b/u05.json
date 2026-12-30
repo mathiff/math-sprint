@@ -148,7 +148,7 @@
     "name": "自然對數與自然對數函數 $y = \\ln x$",
     "enName": "Natural Logarithm & Natural Logarithmic Function",
     "symbol": "\\ln x = \\log_e x,\\quad \\ln 1 = 0,\\; \\ln e = 1,\\; \\ln(e^k) = k,\\; e^{\\ln x} = x",
-    "statement": "以歐拉數 $e \\approx 2.71828$ 為底的對數稱為自然對數，記作 $\\ln x = \\log_e x$，滿足基本值 $\\ln 1 = 0$、$\\ln e = 1$、$\\ln(e^k) = k$ 與 $e^{\\ln x} = x$（$x > 0$）。函數 $y = \\ln x$ 稱為自然對數函數，其定義域為 $(0, \\infty)$、值域為 $\\mathbb{R}$、嚴格遞增且凹口向下、恆過 $(1, 0)$ 與 $(e, 1)$，圖形與自然指數函數 $y = e^x$ 關於直線 $y = x$ 對稱。",
+    "statement": "以尤拉數 $e \\approx 2.71828$ 為底的對數稱為自然對數，記作 $\\ln x = \\log_e x$，滿足基本值 $\\ln 1 = 0$、$\\ln e = 1$、$\\ln(e^k) = k$ 與 $e^{\\ln x} = x$（$x > 0$）。函數 $y = \\ln x$ 稱為自然對數函數，其定義域為 $(0, \\infty)$、值域為 $\\mathbb{R}$、嚴格遞增且凹口向下、恆過 $(1, 0)$ 與 $(e, 1)$，圖形與自然指數函數 $y = e^x$ 關於直線 $y = x$ 對稱。",
     "conditions": "自然對數與一般對數共享完全相同的加減、次方與換底運算律：$\\ln(rs) = \\ln r + \\ln s$、$\\ln\\left(\\dfrac{r}{s}\\right) = \\ln r - \\ln s$、$\\ln(r^t) = t\\ln r$（$r, s > 0$）。",
     "explanation": "$\\ln x$ 的 `ln` 其實就是拉丁文「自然對數」的縮寫！它跟一般對數毫無差別，只是底數固定成 $e \\approx 2.718$；因此看到 $e$ 的次方時，只要兩邊取 $\\ln$ 就能瞬間把指數解放出來！",
     "example": "化簡數值 $\\ln(e^5) - 2\\ln\\sqrt{e} + e^{\\ln 4}$：利用 $\\ln(e^k) = k$ 與 $e^{\\ln x} = x$，得 $5 - 2 \\cdot \\dfrac{1}{2} + 4 = 5 - 1 + 4 = 8$。",
@@ -162,7 +162,7 @@
         "$8$",
         "$5 + e^2$"
       ],
-      "clozeTemplate": "自然對數函數 $y = \\ln x$ 是以歐拉數 $e$ 為底的對數函數，其圖形除了恆過 $(1, 0)$ 與 $(e, 1)$ 外，也與函數 {{blank}} 的圖形關於直線 $y = x$ 對稱。",
+      "clozeTemplate": "自然對數函數 $y = \\ln x$ 是以尤拉數 $e$ 為底的對數函數，其圖形除了恆過 $(1, 0)$ 與 $(e, 1)$ 外，也與函數 {{blank}} 的圖形關於直線 $y = x$ 對稱。",
       "clozeAnswer": "$y = e^x$",
       "clozeOptions": [
         "$y = e^x$",
@@ -170,7 +170,7 @@
         "$y = \\log x$",
         "$y = e^{-x}$"
       ],
-      "tfStatement": "因為歐拉數 $e \\approx 2.718 < 10$，所以在 $x > 1$ 的區間內，自然對數函數 $y = \\ln x$ 的圖形恆位於常用對數函數 $y = \\log x$ 的圖形下方。",
+      "tfStatement": "因為尤拉數 $e \\approx 2.718 < 10$，所以在 $x > 1$ 的區間內，自然對數函數 $y = \\ln x$ 的圖形恆位於常用對數函數 $y = \\log x$ 的圖形下方。",
       "tfAnswer": false,
       "tfReason": "錯誤！當 $x > 1$ 時，對數底數愈小其函數值愈大；因 $e < 10$，在 $x > 1$ 時恆有 $\\ln x > \\log x$，$y = \\ln x$ 位於上方。"
     }

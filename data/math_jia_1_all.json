@@ -409,10 +409,10 @@
       "N-12甲-1"
     ],
     "category": "定義",
-    "name": "歐拉數 $e$、自然指數與自然對數",
+    "name": "尤拉數 $e$、自然指數與自然對數",
     "enName": "Euler's Number e & Natural Logarithm",
     "symbol": "\\lim_{n \\to \\infty} \\left(1 + \\frac{1}{n}\\right)^n = e,\\; \\lim_{n \\to \\infty} \\left(1 + \\frac{r}{n}\\right)^n = e^r",
-    "statement": "由連續複利引入之無窮數列 $\\left\\langle \\left(1 + \\dfrac{1}{n}\\right)^n \\right\\rangle$ 為收斂數列，其極限定義為無理數常數 $e \\approx 2.7182818\\cdots$（稱為歐拉數）。一般地，對任意實數 $r$，有 $\\lim_{n\\to\\infty}\\left(1 + \\dfrac{r}{n}\\right)^n = e^r$。以 $e$ 為底之指數 $e^x$ 稱自然指數函數，對數 $\\log_e x$ 記作 $\\ln x$ 稱自然對數函數。",
+    "statement": "由連續複利引入之無窮數列 $\\left\\langle \\left(1 + \\dfrac{1}{n}\\right)^n \\right\\rangle$ 為收斂數列，其極限定義為無理數常數 $e \\approx 2.7182818\\cdots$（稱為尤拉數）。一般地，對任意實數 $r$，有 $\\lim_{n\\to\\infty}\\left(1 + \\dfrac{r}{n}\\right)^n = e^r$。以 $e$ 為底之指數 $e^x$ 稱自然指數函數，對數 $\\log_e x$ 記作 $\\ln x$ 稱自然對數函數。",
     "conditions": "$e$ 為無限不循環的無理數（$2.7 < e < 2.8$）；對數 $\\ln x$ 仍須滿足真數 $x > 0$，且 $\\ln e = 1, \\ln 1 = 0$。",
     "explanation": "本金 $1$ 元、年利率 $r$、一年計息 $n$ 次複利，當計息次數 $n \\to \\infty$（連續複利）時，一年後本利和即收斂至 $e^r$！",
     "example": "$\\lim_{n\\to\\infty}\\left(1 + \\dfrac{2}{n}\\right)^n = e^2$；$\\lim_{n\\to\\infty}\\left(1 - \\dfrac{1}{n}\\right)^n = e^{-1} = \\dfrac{1}{e}$。",
@@ -426,7 +426,7 @@
         "$e^3$",
         "$0$"
       ],
-      "clozeTemplate": "由連續複利引入的歐拉數 $e$ 定義為極限 $\\lim_{n \\to \\infty} \\left(1 + \\dfrac{1}{n}\\right)^n$；而以 $e$ 為底的自然對數 $\\log_e x$ 記作 {{blank}}。",
+      "clozeTemplate": "由連續複利引入的尤拉數 $e$ 定義為極限 $\\lim_{n \\to \\infty} \\left(1 + \\dfrac{1}{n}\\right)^n$；而以 $e$ 為底的自然對數 $\\log_e x$ 記作 {{blank}}。",
       "clozeAnswer": "$\\ln x$",
       "clozeOptions": [
         "$\\ln x$",
@@ -436,7 +436,7 @@
       ],
       "tfStatement": "因為 $\\lim_{n\\to\\infty}\\left(1 + \\dfrac{1}{n}\\right) = 1$，所以 $\\lim_{n\\to\\infty}\\left(1 + \\dfrac{1}{n}\\right)^n = 1$。",
       "tfAnswer": false,
-      "tfReason": "錯誤！這是 $1^\\infty$ 不定型，底數雖趨近 $1$ 但指數同步趨近無窮大，真實極限為歐拉數 $e \\approx 2.71828$。"
+      "tfReason": "錯誤！這是 $1^\\infty$ 不定型，底數雖趨近 $1$ 但指數同步趨近無窮大，真實極限為尤拉數 $e \\approx 2.71828$。"
     }
   },
   {
